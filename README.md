@@ -394,7 +394,7 @@ on-chain state `live` with a close time in the future — read directly from Sol
 | `GET /health/startup` | Startup probe: 200 once the served DB connected at boot, else 503 |
 | `GET /health/ready` | Readiness probe: 200 while the served DB answers `SELECT 1` within 2s, else 503 |
 | `GET /health/live` | Liveness probe: 200 whenever the process can respond (no dependency checks) |
-| `GET /health` | Process status and uptime (no dependency checks) |
+| `GET /health` | Process status and uptime; 503 `unhealthy` when the Solana RPC doesn't answer `getSlot` within 3s |
 | `GET /api/health` | Detailed status: served DB connectivity, ETL data contract, and data freshness |
 | `GET /metrics` | Prometheus metrics (HTTP, served-DB health gauges, heartbeat). Requires `Authorization: Bearer <METRICS_TOKEN>` when `METRICS_TOKEN` is set |
 
@@ -403,6 +403,11 @@ on-chain state `live` with a close time in the future — read directly from Sol
 check fails, or the freshness query fails. Use it for dashboards and uptime
 monitors, not container probes. Don't point a Northflank liveness probe at it:
 a 503 there would restart containers during a DB outage.
+
+`/health` returns `503` with `status: "unhealthy"` when the Solana RPC refuses
+or doesn't answer, since every RPC-backed route (tickers, supply, DexScreener
+events) fails then. A successful check is cached for 10s. The same rule
+applies: use it for uptime monitors, never for a container probe.
 
 #### Container probes (Northflank)
 

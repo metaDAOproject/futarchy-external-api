@@ -71,15 +71,29 @@ export function createProbeRouter(services: ServiceGetters): Router {
 
 export function createHealthRouter(services: ServiceGetters): Router {
   const router = Router();
-  const { getExternalDatabaseService } = services;
+  const { getExternalDatabaseService, getSolanaService } = services;
 
-  // Liveness: is the process up? Never touches a dependency.
-  router.get('/health', (req: Request, res: Response) => {
-    res.json({
-      status: 'healthy',
-      timestamp: new Date().toISOString(),
-      uptime: process.uptime(),
-    });
+  // Uptime-monitor check: the process is up AND the Solana RPC answers. Every
+  // RPC-backed route 500s while the RPC refuses us, so this must not stay
+  // green then. Not a container probe (those are /health/{startup,ready,live}),
+  // so an RPC outage never restarts the container.
+  router.get('/health', async (req: Request, res: Response) => {
+    const timestamp = new Date().toISOString();
+    try {
+      await getSolanaService().getHealthSlot();
+      res.json({ status: 'healthy', timestamp, uptime: process.uptime() });
+    } catch (error) {
+      logger.warn('Health: Solana RPC check failed', {
+        requestId: req.requestId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      res.status(503).json({
+        status: 'unhealthy',
+        message: 'Solana RPC not reachable',
+        timestamp,
+        uptime: process.uptime(),
+      });
+    }
   });
 
   // Readiness / comprehensive health. The served (external) ETL DB is the

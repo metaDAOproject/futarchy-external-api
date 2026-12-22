@@ -550,14 +550,15 @@ export const openApiSpec = {
     '/health': {
       get: {
         operationId: 'getHealth',
-        summary: 'Basic liveness',
-        description: 'Process is up. Never checks dependencies. Rate limited (unlike the `/health/*` probes).',
+        summary: 'Basic health',
+        description: 'Process is up and the Solana RPC answers `getSlot` within 3s (a success is cached for 10s). Returns 503 with `status: "unhealthy"` when the RPC check fails. Rate limited (unlike the `/health/*` probes).',
         tags: ['Health'],
         security: OPTIONAL_API_KEY,
         responses: {
-          '200': jsonOk('Process is up.', ref('BasicHealth'), NO_STORE_HEADERS),
+          '200': jsonOk('Process is up and the RPC answers.', ref('BasicHealth'), NO_STORE_HEADERS),
           '401': responseRef('Unauthorized'),
           '429': responseRef('TooManyRequests'),
+          '503': jsonOk('Solana RPC not reachable (same body, `status: "unhealthy"` with a `message`).', ref('BasicHealth'), NO_STORE_HEADERS),
         },
       },
     },
@@ -1152,7 +1153,8 @@ export const openApiSpec = {
         type: 'object',
         required: ['status', 'timestamp', 'uptime'],
         properties: {
-          status: { type: 'string', const: 'healthy' },
+          status: { type: 'string', enum: ['healthy', 'unhealthy'] },
+          message: { type: 'string', description: 'Reason, present when unhealthy.' },
           timestamp: { type: 'string', format: 'date-time' },
           uptime: { type: 'number', description: 'Process uptime in seconds.' },
         },
