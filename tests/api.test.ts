@@ -5,6 +5,7 @@ import { createApp, type Services } from '../src/app.js';
 import type { FutarchyService, DaoTickerData } from '../src/services/futarchyService.js';
 import type { PriceService } from '../src/services/priceService.js';
 import type { ExternalDatabaseService } from '../src/services/externalDatabaseService.js';
+import type { SolanaService } from '../src/services/solanaService.js';
 
 // Mock DAO data
 const mockBaseMint = new PublicKey('SoLo9oxzLDpcq1dpqAgMwgce5WqkRDtNXK7EPnbmeta');
@@ -69,7 +70,7 @@ function createMockServices(): Services {
     futarchyService: mockFutarchyService,
     priceService: mockPriceService,
     externalDatabaseService: mockExternalDatabaseService,
-    solanaService: undefined,
+    solanaService: { getHealthSlot: async () => 484_000_000 } as unknown as SolanaService,
     launchpadService: undefined,
   };
 }

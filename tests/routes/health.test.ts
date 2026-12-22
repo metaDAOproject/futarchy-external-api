@@ -2,11 +2,12 @@ import { describe, it, expect } from 'bun:test';
 import request from 'supertest';
 import { createTestApp, createMockExternalDatabaseService } from '../helpers/testApp.js';
 import type { ExternalDatabaseService } from '../../src/services/externalDatabaseService.js';
+import type { SolanaService } from '../../src/services/solanaService.js';
 
 const app = createTestApp();
 
 describe('Health Routes', () => {
-  describe('GET /health (liveness)', () => {
+  describe('GET /health', () => {
     it('should return 200 with healthy status', async () => {
       const response = await request(app).get('/health');
 
@@ -27,6 +28,32 @@ describe('Health Routes', () => {
       expect(response.body.uptime).toBeDefined();
       expect(typeof response.body.uptime).toBe('number');
       expect(response.body.uptime).toBeGreaterThanOrEqual(0);
+    });
+
+    it('returns 503 unhealthy when the Solana RPC refuses us', async () => {
+      const solanaService = {
+        getHealthSlot: async () => {
+          throw new Error('403 Forbidden: Your IP or provider is blocked from this endpoint');
+        },
+      } as unknown as SolanaService;
+      const rpcDownApp = createTestApp({ solanaService });
+
+      const response = await request(rpcDownApp).get('/health');
+
+      expect(response.status).toBe(503);
+      expect(response.body.status).toBe('unhealthy');
+      expect(response.body.message).toContain('RPC');
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
+
+    it('leaves the liveness probe at 200 when the Solana RPC is down', async () => {
+      const solanaService = {
+        getHealthSlot: async () => { throw new Error('blocked'); },
+      } as unknown as SolanaService;
+
+      const response = await request(createTestApp({ solanaService })).get('/health/live');
+
+      expect(response.status).toBe(200);
     });
   });
 

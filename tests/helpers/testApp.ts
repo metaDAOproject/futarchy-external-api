@@ -47,6 +47,7 @@ export function createMockPriceService(): PriceService {
 
 export function createMockSolanaService(): SolanaService {
   return {
+    getHealthSlot: async () => 484_000_000,
     getTotalSupply: async () => '1000000',
     getSupplyInfo: async () => ({
       totalSupply: '1000000',

@@ -111,6 +111,21 @@ export class SolanaService {
   }
 
   /**
+   * The RPC's current slot, for /health. No retries and a 3s deadline so a
+   * blocked or hung RPC fails the check quickly; a success is cached for 10s
+   * so a polled public endpoint can't turn into an RPC flood.
+   */
+  getHealthSlot(): Promise<number> {
+    return this.cache.getOrLoad('health_slot', 10_000, () => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('getSlot timed out after 3000ms')), 3_000);
+      });
+      return Promise.race([this.connection.getSlot(), timeout]).finally(() => clearTimeout(timer));
+    });
+  }
+
+  /**
    * Retry wrapper for RPC calls with exponential backoff.
    */
   private async withRetry<T>(fn: () => Promise<T>): Promise<T> {
